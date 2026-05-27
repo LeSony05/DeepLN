@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nhận Diện Chữ Số Viết Tay — CNN AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        font-family: 'Inter', sans-serif; min-height: 100vh;
+        background: linear-gradient(135deg, #0f0c29 0%, #1a1a3e 40%, #24243e 100%);
+        color: #e0e0e0; display: flex; flex-direction: column;
+        align-items: center; padding: 30px 16px 50px;
+      }
+      .header { text-align: center; margin-bottom: 32px; animation: fadeInDown 0.8s ease; }
+      .header h1 {
+        font-size: 2.2rem; font-weight: 800;
+        background: linear-gradient(135deg, #a78bfa, #7c3aed, #c084fc);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        background-clip: text; margin-bottom: 8px;
+      }
+      .header p { font-size: 1rem; color: #9ca3af; }
+      .main-container {
+        display: flex; gap: 32px; align-items: flex-start;
+        flex-wrap: wrap; justify-content: center;
+        animation: fadeInUp 0.8s ease 0.2s both;
+      }
+      .card {
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 20px; padding: 28px; backdrop-filter: blur(20px);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+      .card:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(124,58,237,0.15); }
+      .card-title {
+        font-size: 0.85rem; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 1.5px; color: #a78bfa; margin-bottom: 20px;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .card-title::before {
+        content: ''; display: inline-block; width: 8px; height: 8px;
+        border-radius: 50%; background: #a78bfa; box-shadow: 0 0 10px #a78bfa;
+      }
+      .canvas-wrapper {
+        position: relative; border-radius: 16px; overflow: hidden;
+        border: 2px solid rgba(167,139,250,0.3); box-shadow: 0 0 30px rgba(167,139,250,0.08);
+      }
+      canvas { display: block; cursor: crosshair; background: #000; touch-action: none; }
+      .brush-control {
+        display: flex; align-items: center; gap: 12px; margin-top: 16px;
+        padding: 10px 14px; background: rgba(255,255,255,0.04);
+        border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);
+      }
+      .brush-control label { font-size: 0.8rem; font-weight: 500; color: #9ca3af; white-space: nowrap; }
+      .brush-control input[type="range"] {
+        flex: 1; -webkit-appearance: none; appearance: none;
+        height: 4px; background: rgba(167,139,250,0.3); border-radius: 4px; outline: none;
+      }
+      .brush-control input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+        background: #a78bfa; cursor: pointer; box-shadow: 0 0 8px rgba(167,139,250,0.5); transition: transform 0.2s;
+      }
+      .brush-control input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+      .brush-size-value { font-size: 0.85rem; font-weight: 600; color: #a78bfa; min-width: 30px; text-align: center; }
+      .buttons { display: flex; gap: 10px; margin-top: 16px; }
+      .btn {
+        flex: 1; padding: 12px 20px; border: none; border-radius: 12px;
+        font-size: 0.9rem; font-weight: 600; font-family: 'Inter', sans-serif;
+        cursor: pointer; transition: all 0.25s ease;
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        position: relative; overflow: hidden;
+      }
+      .btn::after {
+        content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0;
+        border-radius: 50%; background: rgba(255,255,255,0.15);
+        transform: translate(-50%,-50%); transition: width 0.4s ease, height 0.4s ease;
+      }
+      .btn:active::after { width: 300px; height: 300px; }
+      .btn-predict {
+        background: linear-gradient(135deg, #7c3aed, #a78bfa); color: white;
+        box-shadow: 0 4px 16px rgba(124,58,237,0.35);
+      }
+      .btn-predict:hover { box-shadow: 0 6px 24px rgba(124,58,237,0.5); transform: translateY(-1px); }
+      .btn-clear { background: rgba(255,255,255,0.06); color: #9ca3af; border: 1px solid rgba(255,255,255,0.1); }
+      .btn-clear:hover { background: rgba(255,255,255,0.1); color: #e0e0e0; }
+      .btn-upload { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.2); }
+      .btn-upload:hover { background: rgba(56,189,248,0.2); box-shadow: 0 4px 16px rgba(56,189,248,0.15); }
+      input[type="file"] { display: none; }
+
+      /* Multi result */
+      .multi-result {
+        margin-top: 20px; padding: 16px; background: rgba(124,58,237,0.06);
+        border: 1px solid rgba(124,58,237,0.15); border-radius: 14px; display: none;
+      }
+      .multi-result.visible { display: block; }
+      .multi-result-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #a78bfa; font-weight: 600; margin-bottom: 12px; }
+      .multi-number {
+        font-size: 3rem; font-weight: 800; letter-spacing: 6px;
+        background: linear-gradient(135deg, #f59e0b, #f97316);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        background-clip: text; word-break: break-all; line-height: 1.2;
+      }
+      .multi-digits-detail { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; justify-content: center; }
+      .digit-chip {
+        display: flex; flex-direction: column; align-items: center;
+        background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 10px; padding: 8px 14px; min-width: 50px; transition: transform 0.2s;
+      }
+      .digit-chip:hover { transform: scale(1.08); }
+      .digit-chip-value { font-size: 1.6rem; font-weight: 700; color: #e0e0e0; }
+      .digit-chip-conf { font-size: 0.65rem; color: #6b7280; margin-top: 2px; }
+      .multi-avg-conf { margin-top: 10px; font-size: 0.8rem; color: #9ca3af; }
+      .multi-avg-conf span { color: #34d399; font-weight: 600; }
+
+      /* Result card */
+      .result-card { min-width: 300px; text-align: center; }
+      .result-digit {
+        font-size: 7rem; font-weight: 800; line-height: 1; margin: 20px 0 10px;
+        background: linear-gradient(135deg, #34d399, #10b981);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        background-clip: text; transition: all 0.4s ease;
+        min-height: 112px; display: flex; align-items: center; justify-content: center;
+      }
+      .result-digit.waiting {
+        font-size: 3rem;
+        background: linear-gradient(135deg, #6b7280, #9ca3af);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      }
+      .confidence-section { margin-top: 20px; }
+      .confidence-label { font-size: 0.85rem; color: #9ca3af; margin-bottom: 8px; font-weight: 500; }
+      .confidence-bar-bg { width: 100%; height: 10px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; }
+      .confidence-bar-fill {
+        height: 100%; width: 0%; border-radius: 10px;
+        background: linear-gradient(90deg, #f59e0b, #34d399, #10b981);
+        transition: width 0.8s cubic-bezier(0.22,1,0.36,1); box-shadow: 0 0 12px rgba(16,185,129,0.3);
+      }
+      .confidence-value { font-size: 1.8rem; font-weight: 700; color: #34d399; margin-top: 8px; transition: all 0.4s ease; }
+
+      /* Prob bars */
+      .probs-section { margin-top: 24px; text-align: left; }
+      .probs-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 12px; }
+      .prob-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+      .prob-digit-label { font-size: 0.85rem; font-weight: 600; color: #9ca3af; min-width: 16px; text-align: right; }
+      .prob-bar-bg { flex: 1; height: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; overflow: hidden; }
+      .prob-bar-fill { height: 100%; border-radius: 6px; background: #a78bfa; transition: width 0.6s cubic-bezier(0.22,1,0.36,1); width: 0%; }
+      .prob-bar-fill.top { background: linear-gradient(90deg, #7c3aed, #a78bfa); box-shadow: 0 0 8px rgba(167,139,250,0.3); }
+      .prob-value { font-size: 0.75rem; font-weight: 500; color: #6b7280; min-width: 42px; text-align: right; }
+
+      /* ===== BẢNG TỈ LỆ DỰ ĐOÁN ===== */
+      .prob-table-section { margin-top: 24px; text-align: left; }
+      .prob-table-title {
+        font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 1px; color: #6b7280; margin-bottom: 12px;
+      }
+      .prob-table {
+        width: 100%; border-collapse: collapse; font-size: 0.85rem;
+        border-radius: 12px; overflow: hidden;
+      }
+      .prob-table thead tr {
+        background: rgba(167,139,250,0.12);
+      }
+      .prob-table thead th {
+        padding: 10px 12px; text-align: center; font-size: 0.75rem;
+        font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #a78bfa;
+      }
+      .prob-table tbody tr {
+        border-bottom: 1px solid rgba(255,255,255,0.04);
+        transition: background 0.2s;
+      }
+      .prob-table tbody tr:hover { background: rgba(255,255,255,0.04); }
+      .prob-table tbody tr.top-row {
+        background: rgba(124,58,237,0.12);
+        border: 1px solid rgba(167,139,250,0.2);
+      }
+      .prob-table tbody tr.top-row:hover { background: rgba(124,58,237,0.18); }
+      .prob-table td {
+        padding: 9px 12px; text-align: center; vertical-align: middle;
+      }
+      .td-digit {
+        font-size: 1.1rem; font-weight: 700; color: #e0e0e0; width: 40px;
+      }
+      .top-row .td-digit { color: #a78bfa; }
+      .td-bar { width: 100%; }
+      .td-bar-inner {
+        height: 8px; border-radius: 6px; background: rgba(255,255,255,0.06); overflow: hidden;
+      }
+      .td-bar-fill {
+        height: 100%; border-radius: 6px; background: #6b7280;
+        transition: width 0.7s cubic-bezier(0.22,1,0.36,1); width: 0%;
+      }
+      .top-row .td-bar-fill {
+        background: linear-gradient(90deg, #7c3aed, #a78bfa);
+        box-shadow: 0 0 8px rgba(167,139,250,0.4);
+      }
+      .td-pct {
+        font-size: 0.85rem; font-weight: 600; color: #9ca3af;
+        min-width: 52px; text-align: right;
+      }
+      .top-row .td-pct { color: #34d399; }
+      .td-badge { width: 28px; text-align: center; }
+      .badge-top {
+        display: inline-block; font-size: 0.6rem; font-weight: 700;
+        background: linear-gradient(135deg, #7c3aed, #a78bfa);
+        color: white; padding: 2px 6px; border-radius: 20px;
+        text-transform: uppercase; letter-spacing: 0.5px;
+      }
+
+      /* Status */
+      .status {
+        margin-top: 16px; padding: 10px 16px; border-radius: 10px;
+        font-size: 0.8rem; font-weight: 500; text-align: center;
+        transition: all 0.3s ease; min-height: 38px;
+        display: flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .status.ready { background: rgba(167,139,250,0.08); color: #a78bfa; border: 1px solid rgba(167,139,250,0.15); }
+      .status.processing { background: rgba(251,191,36,0.08); color: #fbbf24; border: 1px solid rgba(251,191,36,0.15); }
+      .status.success { background: rgba(52,211,153,0.08); color: #34d399; border: 1px solid rgba(52,211,153,0.15); }
+      .status.error { background: rgba(248,113,113,0.08); color: #f87171; border: 1px solid rgba(248,113,113,0.15); }
+      .spinner {
+        width: 14px; height: 14px; border: 2px solid rgba(251,191,36,0.3);
+        border-top-color: #fbbf24; border-radius: 50%; animation: spin 0.7s linear infinite;
+      }
+
+      .footer { margin-top: 40px; text-align: center; color: #4b5563; font-size: 0.8rem; animation: fadeInUp 0.8s ease 0.4s both; }
+      .footer span { color: #7c3aed; font-weight: 600; }
+
+      @keyframes fadeInDown { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+      @keyframes fadeInUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes popIn { 0% { transform:scale(0.5); opacity:0; } 70% { transform:scale(1.1); } 100% { transform:scale(1); opacity:1; } }
+      .pop-in { animation: popIn 0.4s cubic-bezier(0.22,1,0.36,1); }
+
+      @media (max-width: 700px) {
+        .main-container { flex-direction: column; align-items: center; }
+        .result-card { min-width: unset; width: 100%; max-width: 360px; }
+        .header h1 { font-size: 1.6rem; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <header class="header">
+      <h1>🧠 Nhận Diện Chữ Số Viết Tay</h1>
+      <p>Vẽ hoặc upload ảnh — AI tự động nhận diện 1 hoặc nhiều chữ số</p>
+    </header>
+
+    <main class="main-container">
+      <!-- LEFT: Drawing -->
+      <section class="card" id="draw-card">
+        <div class="card-title">Vùng vẽ</div>
+        <div class="canvas-wrapper">
+          <canvas id="canvas" width="560" height="280"></canvas>
+        </div>
+        <div class="brush-control">
+          <label for="brushSize">✏️ Nét vẽ</label>
+          <input type="range" id="brushSize" min="6" max="28" value="14" />
+          <span class="brush-size-value" id="brushSizeValue">14</span>
+        </div>
+        <div class="buttons">
+          <button class="btn btn-predict" id="predictBtn">🤖 Nhận diện</button>
+          <button class="btn btn-clear" id="clearBtn">🗑️ Xóa</button>
+        </div>
+        <div class="buttons">
+          <button class="btn btn-upload" onclick="document.getElementById('fileInput').click()">📁 Upload ảnh</button>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+        <div class="status ready" id="status">✨ Sẵn sàng — vẽ hoặc upload ảnh, AI tự nhận diện</div>
+        <div class="multi-result" id="multiResult">
+          <div class="multi-result-label">Kết quả nhiều số</div>
+          <div class="multi-number" id="multiNumber"></div>
+          <div class="multi-digits-detail" id="multiDigitsDetail"></div>
+          <div class="multi-avg-conf" id="multiAvgConf"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Result -->
+      <section class="card result-card">
+        <div class="card-title">Kết quả dự đoán</div>
+        <div class="result-digit waiting" id="resultDigit">?</div>
+
+        <div class="confidence-section">
+          <div class="confidence-label">Độ tin cậy</div>
+          <div class="confidence-bar-bg">
+            <div class="confidence-bar-fill" id="confidenceBar"></div>
+          </div>
+          <div class="confidence-value" id="confidenceValue">—</div>
+        </div>
+
+        <!-- Thanh bar xác suất -->
+        <div class="probs-section">
+          <div class="probs-title">Biểu đồ xác suất</div>
+          <div id="probsBars"></div>
+        </div>
+
+        <!-- ===== BẢNG TỈ LỆ DỰ ĐOÁN ===== -->
+        <div class="prob-table-section" id="probTableSection" style="display:none;">
+          <div class="prob-table-title">📊 Bảng tỉ lệ dự đoán</div>
+          <table class="prob-table">
+            <thead>
+              <tr>
+                <th>Số</th>
+                <th style="text-align:left; padding-left:12px;">Tỉ lệ</th>
+                <th>%</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="probTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Mô hình <span>CNN</span> huấn luyện trên <span>MNIST</span> · TensorFlow + Flask
+    </footer>
+
+    <script>
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      let brushSize = 14, drawing = false, lastX = null, lastY = null;
+
+      function clearCanvas() {
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        lastX = null; lastY = null;
+      }
+      clearCanvas();
+
+      document.getElementById("brushSize").addEventListener("input", (e) => {
+        brushSize = parseInt(e.target.value);
+        document.getElementById("brushSizeValue").textContent = brushSize;
+      });
+
+      canvas.addEventListener("mousedown", (e) => {
+        drawing = true;
+        const r = canvas.getBoundingClientRect();
+        lastX = e.clientX - r.left; lastY = e.clientY - r.top;
+        drawDot(lastX, lastY);
+      });
+      canvas.addEventListener("mouseup", () => { drawing = false; lastX = null; lastY = null; });
+      canvas.addEventListener("mouseleave", () => { drawing = false; lastX = null; lastY = null; });
+      canvas.addEventListener("mousemove", (e) => {
+        if (!drawing) return;
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        drawLine(lastX, lastY, x, y); lastX = x; lastY = y;
+      });
+      canvas.addEventListener("touchstart", (e) => {
+        e.preventDefault(); drawing = true;
+        const r = canvas.getBoundingClientRect(), t = e.touches[0];
+        lastX = t.clientX - r.left; lastY = t.clientY - r.top; drawDot(lastX, lastY);
+      });
+      canvas.addEventListener("touchend", (e) => { e.preventDefault(); drawing = false; lastX = null; lastY = null; });
+      canvas.addEventListener("touchmove", (e) => {
+        e.preventDefault(); if (!drawing) return;
+        const r = canvas.getBoundingClientRect(), t = e.touches[0];
+        const x = t.clientX - r.left, y = t.clientY - r.top;
+        drawLine(lastX, lastY, x, y); lastX = x; lastY = y;
+      });
+
+      function drawDot(x, y) {
+        ctx.fillStyle = "white"; ctx.beginPath();
+        ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2); ctx.fill();
+      }
+      function drawLine(x1, y1, x2, y2) {
+        ctx.strokeStyle = "white"; ctx.lineWidth = brushSize;
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      document.getElementById("clearBtn").onclick = () => {
+        clearCanvas();
+        document.getElementById("resultDigit").textContent = "?";
+        document.getElementById("resultDigit").className = "result-digit waiting";
+        document.getElementById("resultDigit").style.fontSize = "";
+        document.getElementById("confidenceValue").textContent = "—";
+        document.getElementById("confidenceBar").style.width = "0%";
+        document.getElementById("probsBars").innerHTML = "";
+        document.getElementById("probTableSection").style.display = "none";
+        document.getElementById("multiResult").classList.remove("visible");
+        setStatus("ready", "✨ Sẵn sàng — vẽ hoặc upload ảnh, AI tự nhận diện");
+      };
+
+      document.getElementById("predictBtn").onclick = async () => {
+        setStatus("processing", "Đang nhận diện...");
+        const imageData = canvas.toDataURL("image/png");
+        try {
+          const res = await fetch("/predict-auto", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: imageData }),
+          });
+          const data = await res.json();
+          if (data.error) { setStatus("error", `Lỗi: ${data.error}`); return; }
+          showResult(data);
+        } catch (err) { setStatus("error", "❌ Không thể kết nối server"); }
+      };
+
+      document.getElementById("fileInput").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        setStatus("processing", "Đang xử lý ảnh...");
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/upload-auto", { method: "POST", body: formData });
+          const data = await res.json();
+          if (data.error) { setStatus("error", `Lỗi: ${data.error}`); e.target.value = ""; return; }
+          if (data.preview) {
+            const img = new window.Image();
+            img.onload = () => { clearCanvas(); ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
+            img.src = data.preview;
+          }
+          showResult(data);
+        } catch (err) { setStatus("error", "❌ Không thể kết nối server"); }
+        e.target.value = "";
+      };
+
+      function showResult(data) {
+        const digitEl = document.getElementById("resultDigit");
+        const multiEl = document.getElementById("multiResult");
+
+        if (data.count === 1) {
+          digitEl.textContent = data.digits[0].digit;
+          digitEl.className = "result-digit pop-in";
+          digitEl.style.fontSize = "";
+          document.getElementById("confidenceValue").textContent = data.digits[0].confidence.toFixed(1) + "%";
+          document.getElementById("confidenceBar").style.width = data.digits[0].confidence + "%";
+          if (data.probabilities) {
+            renderProbBars(data.probabilities, data.digits[0].digit);
+            renderProbTable(data.probabilities, data.digits[0].digit);
+          }
+          multiEl.classList.remove("visible");
+          setStatus("success", `✅ Nhận diện thành công — Số ${data.digits[0].digit}`);
+        } else {
+          digitEl.textContent = data.full_number;
+          digitEl.className = "result-digit pop-in";
+          digitEl.style.fontSize = data.count > 3 ? "3rem" : "5rem";
+          document.getElementById("confidenceValue").textContent = data.avg_confidence.toFixed(1) + "%";
+          document.getElementById("confidenceBar").style.width = data.avg_confidence + "%";
+          document.getElementById("probsBars").innerHTML = "";
+          document.getElementById("probTableSection").style.display = "none";
+
+          multiEl.classList.add("visible");
+          document.getElementById("multiNumber").textContent = data.full_number;
+          const detailEl = document.getElementById("multiDigitsDetail");
+          detailEl.innerHTML = "";
+          data.digits.forEach((d, i) => {
+            const chip = document.createElement("div");
+            chip.className = "digit-chip";
+            chip.style.animationDelay = (i * 0.08) + "s";
+            chip.innerHTML = `<span class="digit-chip-value">${d.digit}</span><span class="digit-chip-conf">${d.confidence.toFixed(1)}%</span>`;
+            detailEl.appendChild(chip);
+          });
+          document.getElementById("multiAvgConf").innerHTML =
+            `Độ tin cậy trung bình: <span>${data.avg_confidence.toFixed(1)}%</span> · ${data.count} chữ số`;
+          setStatus("success", `✅ Nhận diện thành công — ${data.count} chữ số: ${data.full_number}`);
+        }
+      }
+
+      function renderProbBars(probs, topDigit) {
+        const container = document.getElementById("probsBars");
+        container.innerHTML = "";
+        for (let i = 0; i < probs.length; i++) {
+          const pct = (probs[i] * 100).toFixed(1);
+          const isTop = i === topDigit;
+          const row = document.createElement("div");
+          row.className = "prob-row";
+          row.innerHTML = `
+            <span class="prob-digit-label" style="${isTop ? 'color:#a78bfa' : ''}">${i}</span>
+            <div class="prob-bar-bg"><div class="prob-bar-fill ${isTop ? 'top' : ''}" style="width:0%"></div></div>
+            <span class="prob-value" style="${isTop ? 'color:#a78bfa;font-weight:600' : ''}">${pct}%</span>`;
+          container.appendChild(row);
+          setTimeout(() => { row.querySelector(".prob-bar-fill").style.width = pct + "%"; }, 50 + i * 40);
+        }
+      }
+
+      function renderProbTable(probs, topDigit) {
+        const tbody = document.getElementById("probTableBody");
+        const section = document.getElementById("probTableSection");
+        tbody.innerHTML = "";
+
+        // Sắp xếp theo xác suất giảm dần để hiện top trước
+        const sorted = probs
+          .map((p, i) => ({ digit: i, prob: p }))
+          .sort((a, b) => b.prob - a.prob);
+
+        sorted.forEach((item, rank) => {
+          const pct = (item.prob * 100).toFixed(2);
+          const isTop = item.digit === topDigit;
+          const tr = document.createElement("tr");
+          if (isTop) tr.className = "top-row";
+
+          tr.innerHTML = `
+            <td class="td-digit">${item.digit}</td>
+            <td class="td-bar">
+              <div class="td-bar-inner">
+                <div class="td-bar-fill" style="width:0%" data-width="${pct}"></div>
+              </div>
+            </td>
+            <td class="td-pct">${pct}%</td>
+            <td class="td-badge">${isTop ? '<span class="badge-top">Top</span>' : ''}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        section.style.display = "block";
+
+        // Animate bars
+        setTimeout(() => {
+          tbody.querySelectorAll(".td-bar-fill").forEach(el => {
+            el.style.width = el.dataset.width + "%";
+          });
+        }, 100);
+      }
+
+      function setStatus(type, message) {
+        const el = document.getElementById("status");
+        el.className = "status " + type;
+        el.innerHTML = type === "processing"
+          ? `<div class="spinner"></div> ${message}` : message;
+      }
+    </script>
+  </body>
+</html>
