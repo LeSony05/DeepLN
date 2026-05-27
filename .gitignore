@@ -1,0 +1,9 @@
+# Bỏ qua môi trường ảo Python
+venv/
+.venv/
+env/
+
+# Bỏ qua các file thư viện động nặng (thủ phạm gây lỗi push)
+*.dylib
+*.so
+*.dll
